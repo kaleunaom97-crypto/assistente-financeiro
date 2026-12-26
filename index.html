@@ -385,30 +385,80 @@
   }
 
   function interpretar(fala) {
-    const texto = fala.toLowerCase();
+  const texto = fala.toLowerCase();
 
-    const tipo =
-      /\b(receita|recebi|ganhei|salário|salario|vendi|venda)\b/i.test(texto)
-      ? "Receita"
-      : "Despesa";
+  let tipo = "Despesa";
+  let categoria = "";
 
-    document.getElementById("tipo").value = tipo;
+  // Identificar o tipo de lançamento
+  if (/\b(transferência|transferencia|transferir|transferi)\b/i.test(texto)) {
+    tipo = "Transferência";
+    categoria = "Transferência entre contas";
 
-    const resultado = texto.match(
-      /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?/i
-    );
+  } else if (/\b(investimento|investir|investi|apliquei)\b/i.test(texto)) {
+    tipo = "Investimento";
+    categoria = "Investimento";
 
-    if (resultado) {
-      document.getElementById("valor").value =
-        resultado[1].replace(",", ".");
+  } else if (/\b(receita|recebi|ganhei|salário|salario|renda extra|reembolso|vendi|venda)\b/i.test(texto)) {
+    tipo = "Receita";
+
+    if (/\b(salário|salario)\b/i.test(texto)) {
+      categoria = "Salário";
+    } else if (/\b(renda extra)\b/i.test(texto)) {
+      categoria = "Renda Extra";
+    } else if (/\b(reembolso)\b/i.test(texto)) {
+      categoria = "Reembolso";
     }
 
-    document.getElementById("descricao").value = fala;
+  } else {
+    tipo = "Despesa";
 
-    mensagem(
-      "Fala reconhecida! Confira os campos antes de registrar."
-    );
+    const categorias = [
+      { nome: "Alimentação", palavras: /\b(alimentação|alimentacao|comida|lanche|restaurante)\b/i },
+      { nome: "Supermercado", palavras: /\b(supermercado|mercado|rancho)\b/i },
+      { nome: "Moradia", palavras: /\b(moradia|aluguel|condomínio|condominio)\b/i },
+      { nome: "Água / Luz / Internet", palavras: /\b(água|agua|luz|internet|energia)\b/i },
+      { nome: "Transporte / Combustível", palavras: /\b(transporte|combustível|combustivel|gasolina|ônibus|onibus|uber)\b/i },
+      { nome: "Saúde / Farmácia", palavras: /\b(saúde|saude|farmácia|farmacia|remédio|remedio)\b/i },
+      { nome: "Academia / Esporte", palavras: /\b(academia|esporte|treino|musculação|musculacao)\b/i },
+      { nome: "Lazer", palavras: /\b(lazer|cinema|passeio|viagem)\b/i },
+      { nome: "Educação", palavras: /\b(educação|educacao|curso|livro|escola)\b/i },
+      { nome: "Compras", palavras: /\b(compras|roupa|calçado|calcado)\b/i },
+      { nome: "Assinaturas", palavras: /\b(assinatura|streaming|netflix|spotify)\b/i },
+      { nome: "Pets", palavras: /\b(pet|pets|cachorro|gato|ração|racao)\b/i },
+      { nome: "Outros", palavras: /\b(outros|outras)\b/i }
+    ];
+
+    const encontrada = categorias.find(c => c.palavras.test(texto));
+
+    if (encontrada) {
+      categoria = encontrada.nome;
+    }
   }
+
+  document.getElementById("tipo").value = tipo;
+
+  const resultado = texto.match(
+    /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?/i
+  );
+
+  if (resultado) {
+    document.getElementById("valor").value =
+      resultado[1].replace(",", ".");
+  }
+
+  document.getElementById("descricao").value = fala;
+
+  if (categoria) {
+    document.getElementById("categoria").value = categoria;
+  }
+
+  mensagem(
+    categoria
+      ? "Fala reconhecida! Confira os campos antes de registrar."
+      : "Tipo e valor identificados. Confira e selecione a categoria."
+  );
+}
 
   window.onload = function() {
     consultar();
