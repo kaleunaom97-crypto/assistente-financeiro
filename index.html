@@ -385,56 +385,57 @@
   }
 
   function interpretar(fala) {
-  const texto = fala.toLowerCase();
-    console.log("Fala reconhecida:", fala);
-    console.log("Texto convertido:", texto);
+  const texto = fala.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
   let tipo = "Despesa";
   let categoria = "";
 
-  // Identificar o tipo de lançamento
-  if (/\b(transferência|transferencia|transferir|transferi)\b/i.test(texto)) {
+  // Identificar transferência
+  if (/transferencia|transferir|transferi/.test(texto)) {
     tipo = "Transferência";
     categoria = "Transferência entre contas";
 
-  } else if (/\b(investimento|investir|investi|apliquei)\b/i.test(texto)) {
+  // Identificar investimento
+  } else if (/investimento|investir|investi|apliquei/.test(texto)) {
     tipo = "Investimento";
     categoria = "Investimento";
 
-  } else if (/\b(receita|recebi|ganhei|salário|salario|renda extra|reembolso|vendi|venda)\b/i.test(texto)) {
+  // Identificar receitas
+  } else if (/receita|recebi|ganhei|salario|renda extra|reembolso|vendi|venda/.test(texto)) {
     tipo = "Receita";
 
-    if (/\b(salário|salario)\b/i.test(texto)) {
+    if (/salario/.test(texto)) {
       categoria = "Salário";
-    } else if (/\b(renda extra)\b/i.test(texto)) {
+    } else if (/renda extra/.test(texto)) {
       categoria = "Renda Extra";
-    } else if (/\b(reembolso)\b/i.test(texto)) {
+    } else if (/reembolso/.test(texto)) {
       categoria = "Reembolso";
     }
 
+  // Identificar despesas
   } else {
-    tipo = "Despesa";
-
     const categorias = [
-      { nome: "Alimentação", palavras: /\b(alimentação|alimentacao|comida|lanche|restaurante)\b/i },
-      { nome: "Supermercado", palavras: /\b(supermercado|mercado|rancho)\b/i },
-      { nome: "Moradia", palavras: /\b(moradia|aluguel|condomínio|condominio)\b/i },
-      { nome: "Água / Luz / Internet", palavras: /\b(água|agua|luz|internet|energia)\b/i },
-      { nome: "Transporte / Combustível", palavras: /\b(transporte|combustível|combustivel|gasolina|ônibus|onibus|uber)\b/i },
-      { nome: "Saúde / Farmácia", palavras: /\b(saúde|saude|farmácia|farmacia|remédio|remedio)\b/i },
-      { nome: "Academia / Esporte", palavras: /\b(academia|esporte|treino|musculação|musculacao)\b/i },
-      { nome: "Lazer", palavras: /\b(lazer|cinema|passeio|viagem)\b/i },
-      { nome: "Educação", palavras: /\b(educação|educacao|curso|livro|escola)\b/i },
-      { nome: "Compras", palavras: /\b(compras|roupa|calçado|calcado)\b/i },
-      { nome: "Assinaturas", palavras: /\b(assinatura|streaming|netflix|spotify)\b/i },
-      { nome: "Pets", palavras: /\b(pet|pets|cachorro|gato|ração|racao)\b/i },
-      { nome: "Outros", palavras: /\b(outros|outras)\b/i }
+      ["Alimentação", /alimentacao|comida|lanche|restaurante/],
+      ["Supermercado", /supermercado|mercado|rancho/],
+      ["Moradia", /moradia|aluguel|condominio/],
+      ["Água / Luz / Internet", /agua|luz|internet|energia/],
+      ["Transporte / Combustível", /transporte|combustivel|gasolina|onibus|uber/],
+      ["Saúde / Farmácia", /saude|farmacia|remedio/],
+      ["Academia / Esporte", /academia|esporte|treino|musculacao/],
+      ["Lazer", /lazer|cinema|passeio|viagem/],
+      ["Educação", /educacao|curso|livro|escola/],
+      ["Compras", /compras|roupa|calcado/],
+      ["Assinaturas", /assinatura|streaming|netflix|spotify/],
+      ["Pets", /pets|pet|cachorro|gato|racao/],
+      ["Outros", /outros|outras/]
     ];
 
-    const encontrada = categorias.find(c => c.palavras.test(texto));
+    const encontrada = categorias.find(item => item[1].test(texto));
 
     if (encontrada) {
-      categoria = encontrada.nome;
+      categoria = encontrada[0];
     }
   }
 
@@ -451,17 +452,18 @@
 
   document.getElementById("descricao").value = fala;
 
-  if (categoria) {
-    document.getElementById("categoria").value = categoria;
+  const campoCategoria = document.getElementById("categoria");
+
+  if (categoria && campoCategoria) {
+    campoCategoria.value = categoria;
   }
 
   mensagem(
     categoria
       ? "Fala reconhecida! Confira os campos antes de registrar."
-      : "Tipo e valor identificados. Confira e selecione a categoria."
+      : "Não identifiquei a categoria. Confira o lançamento."
   );
 }
-
   window.onload = function() {
     consultar();
   };
