@@ -1,1 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meu Assistente Financeiro</title>
 
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 15px;
+      background: #10131c;
+      color: #f1f5f9;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 25px auto;
+      background: #1b2130;
+      padding: 24px;
+      border-radius: 18px;
+      border: 1px solid #30394d;
+    }
+
+    h1 { text-align: center; font-size: 25px; }
+    h3 { margin-top: 25px; }
+    .sub { text-align: center; color: #9ca3af; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 25px 0;
+    }
+
+    .card {
+      background: #272f40;
+      padding: 14px 5px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .card small { color: #aab4c5; }
+
+    .card strong {
+      display: block;
+      margin-top: 9px;
+      font-size: 16px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 13px;
+      margin: 7px 0;
+      border: 1px solid #3d4960;
+      border-radius: 9px;
+      background: #111827;
+      color: white;
+      font-size: 15px;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+    textarea { resize: vertical; }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: 15px;
+      margin-top: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .save { background: #2563eb; color: white; }
+    .mic { background: #374151; color: white; }
+    .summary { background: #166534; color: white; }
+
+    #status {
+      text-align: center;
+      color: #aab4c5;
+      min-height: 22px;
+      margin-top: 18px;
+    }
+
+    @media(max-width: 480px) {
+      .container { padding: 16px; }
+      .cards { gap: 5px; }
+      .card strong { font-size: 13px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <h1>💰 Meu Assistente Financeiro</h1>
+  <p class="sub">Seu controle financeiro por voz ou texto</p>
+
+  <div class="cards">
+    <div class="card">
+      <small>Receitas</small>
+      <strong id="receitas">R$ 0,00</strong>
+    </div>
+
+    <div class="card">
+      <small>Despesas</small>
+      <strong id="despesas">R$ 0,00</strong>
+    </div>
+
+    <div class="card">
+      <small>Saldo</small>
+      <strong id="saldo">R$ 0,00</strong>
+    </div>
+  </div>
+
+  <h3>📝 Novo lançamento</h3>
+
+  <label>Data</label>
+  <input type="date" id="data">
+
+  <label>Descrição</label>
+  <input id="descricao" placeholder="Ex.: Compra no supermercado">
+
+  <label>Tipo</label>
+  <select id="tipo">
+    <option value="Despesa">Despesa</option>
+    <option value="Receita">Receita</option>
+  </select>
+
+  <label>Valor (R$)</label>
+  <input id="valor" type="number" step="0.01"
+         min="0.01" placeholder="0,00">
+
+  <label>Categoria</label>
+  <input id="categoria" placeholder="Ex.: Alimentação">
+
+  <label>Conta / Cartão</label>
+  <input id="conta" placeholder="Opcional">
+
+  <label>Pessoa</label>
+  <input id="pessoa" value="Pessoal">
+
+  <label>É um lançamento fixo?</label>
+  <select id="fixo">
+    <option value="Não">Não</option>
+    <option value="Sim">Sim</option>
+  </select>
+
+  <label>Observação</label>
+  <textarea id="observacoes" rows="2"
+    placeholder="Informações adicionais (opcional)"></textarea>
+
+  <button class="save" id="btnRegistrar" onclick="registrar()">
+    💾 Registrar lançamento
+  </button>
+
+  <button class="mic" id="btnOuvir" onclick="ouvir()">
+    🎤 Falar lançamento
+  </button>
+
+  <button class="summary" onclick="consultar()">
+    📊 Atualizar resumo mensal
+  </button>
+
+  <p id="status">Assistente pronto para uso.</p>
+
+</div>
+
+<script>
+  // ENDEREÇO DO GOOGLE APPS SCRIPT
+  const API_URL =
+    "https://script.google.com/macros/s/AKfycbwaMvzePO6MR0yhOVPHJ8JamorEWBvioSFVUyD2DtorAoGJ9OzVFiP0AkxWJycI38vl/exec";
+
+  function mensagem(txt) {
+    document.getElementById("status").textContent = txt;
+  }
+
+  function dataHoje() {
+    const agora = new Date();
+    const ano = agora.getFullYear();
+    const mes = String(agora.getMonth() + 1).padStart(2, "0");
+    const dia = String(agora.getDate()).padStart(2, "0");
+
+    return `${ano}-${mes}-${dia}`;
+  }
+
+  document.getElementById("data").value = dataHoje();
+
+  // COMUNICAÇÃO COM O GOOGLE SHEETS
+  function enviar(dados) {
+    return new Promise((resolve, reject) => {
+      const callback = "respostaFinanceira_" +
+        Date.now() + "_" + Math.floor(Math.random() * 100000);
+
+      const script = document.createElement("script");
+
+      let finalizado = false;
+
+      const temporizador = setTimeout(() => {
+        concluir();
+        reject(new Error(
+          "Tempo esgotado. Verifique a conexão com o Google Apps Script."
+        ));
+      }, 30000);
+
+      function concluir() {
+        if (finalizado) return;
+        finalizado = true;
+
+        clearTimeout(temporizador);
+        delete window[callback];
+
+        script.remove();
+      }
+
+      window[callback] = function(resultado) {
+        concluir();
+        resolve(resultado);
+      };
+
+      script.onerror = function() {
+        concluir();
+        reject(new Error(
+          "Não foi possível conectar ao Google Apps Script."
+        ));
+      };
+
+      const parametros = new URLSearchParams();
+
+      parametros.set("dados", JSON.stringify(dados));
+      parametros.set("callback", callback);
+
+      script.src = API_URL + "?" + parametros.toString();
+
+      document.body.appendChild(script);
+    });
+  }
+
+  async function registrar() {
+    const botao = document.getElementById("btnRegistrar");
+
+    const dados = {
+      acao: "registrar",
+      data: document.getElementById("data").value,
+      descricao: document.getElementById("descricao").value.trim(),
+      tipo: document.getElementById("tipo").value,
+      valor: Number(document.getElementById("valor").value),
+      categoria: document.getElementById("categoria").value.trim(),
+      conta: document.getElementById("conta").value.trim(),
+      pessoa: document.getElementById("pessoa").value.trim() || "Pessoal",
+      fixo: document.getElementById("fixo").value,
+      observacoes: document.getElementById("observacoes").value.trim()
+    };
+
+    if (!dados.data || !dados.descricao ||
+        !dados.categoria || !Number.isFinite(dados.valor) ||
+        dados.valor <= 0) {
+      mensagem("Confira data, descrição, categoria e valor.");
+      return;
+    }
+
+    botao.disabled = true;
+    mensagem("Registrando lançamento...");
+
+    try {
+      const r = await enviar(dados);
+
+      if (r.sucesso) {
+        mensagem(r.mensagem || "Lançamento registrado!");
+
+        document.getElementById("descricao").value = "";
+        document.getElementById("valor").value = "";
+        document.getElementById("categoria").value = "";
+        document.getElementById("conta").value = "";
+        document.getElementById("pessoa").value = "Pessoal";
+        document.getElementById("fixo").value = "Não";
+        document.getElementById("observacoes").value = "";
+        document.getElementById("data").value = dataHoje();
+
+        consultar();
+      } else {
+        mensagem(r.mensagem || "Não foi possível registrar.");
+      }
+
+    } catch(e) {
+      mensagem("Erro: " + e.message);
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  async function consultar() {
+    mensagem("Consultando resumo...");
+
+    try {
+      const r = await enviar({ acao: "resumo" });
+
+      if (!r.sucesso) {
+        mensagem(r.mensagem || "Erro ao consultar resumo.");
+        return;
+      }
+
+      document.getElementById("receitas").textContent =
+        moeda(r.receitas);
+
+      document.getElementById("despesas").textContent =
+        moeda(r.despesas);
+
+      document.getElementById("saldo").textContent =
+        moeda(r.saldo);
+
+      mensagem("Resumo atualizado!");
+
+    } catch(e) {
+      mensagem("Erro: " + e.message);
+    }
+  }
+
+  function moeda(v) {
+    return Number(v || 0).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL"
+    });
+  }
+
+  // RECONHECIMENTO DE VOZ
+  function ouvir() {
+    const Reconhecimento =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!Reconhecimento) {
+      mensagem(
+        "Seu navegador não oferece reconhecimento de voz. Tente pelo Google Chrome."
+      );
+      return;
+    }
+
+    const reconhecimento = new Reconhecimento();
+
+    reconhecimento.lang = "pt-BR";
+    reconhecimento.continuous = false;
+    reconhecimento.interimResults = false;
+
+    mensagem("🎤 Estou ouvindo. Pode falar!");
+
+    reconhecimento.onresult = function(event) {
+      const fala = event.results[0][0].transcript;
+      interpretar(fala);
+    };
+
+    reconhecimento.onerror = function(event) {
+      mensagem("Erro no microfone: " + event.error);
+    };
+
+    reconhecimento.onend = function() {
+      const botao = document.getElementById("btnOuvir");
+      botao.disabled = false;
+    };
+
+    document.getElementById("btnOuvir").disabled = true;
+
+    try {
+      reconhecimento.start();
+    } catch(e) {
+      document.getElementById("btnOuvir").disabled = false;
+      mensagem("Não foi possível iniciar o microfone: " + e.message);
+    }
+  }
+
+  function interpretar(fala) {
+    const texto = fala.toLowerCase();
+
+    const tipo =
+      /\b(receita|recebi|ganhei|salário|salario|vendi|venda)\b/i.test(texto)
+      ? "Receita"
+      : "Despesa";
+
+    document.getElementById("tipo").value = tipo;
+
+    const resultado = texto.match(
+      /(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)?/i
+    );
+
+    if (resultado) {
+      document.getElementById("valor").value =
+        resultado[1].replace(",", ".");
+    }
+
+    document.getElementById("descricao").value = fala;
+
+    mensagem(
+      "Fala reconhecida! Confira os campos antes de registrar."
+    );
+  }
+
+  window.onload = function() {
+    consultar();
+  };
+</script>
+
+</body>
+</html>
